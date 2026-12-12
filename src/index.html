@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.bybit.com https://api-demo.bybit.com wss://stream.bybit.com wss://stream-demo.bybit.com ws://localhost:5173 http://localhost:5173;" />
+  <title>DeepFlow Pro v11</title>
+  <link rel="stylesheet" href="./styles/app.css" />
+</head>
+<body>
+<div class="app-shell">
+  <div class="topbar">
+    <div class="tb-group">
+      <div class="brand"><div class="brand-logo">DF</div><span>DeepFlow <span class="brand-ver">v11</span></span></div>
+      <div class="tb-sep"></div>
+      <button id="assetPickerBtn" class="btn" title="Switch symbol (Ctrl+K)"><strong id="symLbl">BTCUSDT</strong> <span id="catLbl" class="txt-cyan small">PERP</span> ▾</button>
+      <select id="barTypeSelect" title="Bar aggregation">
+        <option value="time">Time</option><option value="tick">Tick</option><option value="range">Range</option><option value="volume">Volume</option>
+      </select>
+      <select id="barParamSelect" title="Timeframe / bar size"></select>
+      <select id="chartStyleSelect" title="Chart style">
+        <option value="footprint">Footprint</option><option value="candles">Candles</option><option value="hollow">Hollow</option>
+      </select>
+      <div class="tb-sep"></div>
+      <button id="indMenuBtn" class="btn">Indicators ▾</button>
+      <button id="smcMenuBtn" class="btn">SMC ▾</button>
+      <button id="scannerQuickBtn" class="btn" title="Market scanner">🔍 Scan <span id="scanHitCount" class="badge badge-cyan">0</span></button>
+      <button id="cacheMenuBtn" class="btn" title="Candle history cache">💾</button>
+      <div class="pill-group plain" title="Chart layout">
+        <button class="btn btn-xs layout-btn" data-layout="1" title="Single chart">▢</button>
+        <button class="btn btn-xs layout-btn" data-layout="2" title="Two charts">◫</button>
+        <button class="btn btn-xs layout-btn" data-layout="4" title="Four charts">⊞</button>
+      </div>
+    </div>
+    <div class="tb-group">
+      <span id="drawSyncBadge" class="badge badge-cyan" title="Drawings are anchored to timestamps and shown on every timeframe">DRAW: 0</span>
+      <button id="replayToggleBtn" class="btn" title="Bar-by-bar practice replay (separate account)">⏪ Replay</button>
+      <div id="replayControls" class="pill-group hidden">
+        <button id="replayPlayBtn" class="btn btn-xs btn-primary">▶</button>
+        <button id="replayStepBtn" class="btn btn-xs">⏭</button>
+        <span id="replayProgLbl" class="mono txt-amber small pad-x">0/0</span>
+        <button id="replayExitBtn" class="btn btn-xs btn-danger">✕</button>
+      </div>
+      <button id="autoScaleBtn" class="btn active" title="Auto-fit price scale (double-click the price axis)">Auto-Y</button>
+      <button id="themeBtn" class="btn">DeepCharts</button>
+      <button id="settingsBtn" class="btn" title="Settings: notifications, Telegram, hotkeys, recording, updates">⚙</button>
+      <button id="connBtn" class="btn" title="Data feed & execution"><span id="connDot" class="dot"></span><span id="connLbl">SIM</span></button>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <div class="left-toolbar">
+      <button class="tool-btn active" data-tool="cursor" title="Cursor / pan / select (Esc)">↖</button>
+      <button class="tool-btn" data-tool="trendline" title="Trendline">╱</button>
+      <button class="tool-btn" data-tool="hline" title="Horizontal line">―</button>
+      <button class="tool-btn" data-tool="fib" title="OTE Fibonacci">Fib</button>
+      <button class="tool-btn" data-tool="rect" title="Zone / box">▭</button>
+      <button class="tool-btn" data-tool="frvp" title="Fixed range volume profile">VP</button>
+      <button class="tool-btn" data-tool="measure" title="Measure">📏</button>
+      <button class="tool-btn" data-tool="alert" title="Price alert">🔔</button>
+      <div class="tool-sep"></div>
+      <button class="tool-btn tool-long" data-tool="long" title="Long ticket: click entry, drag to stop (L)">▲</button>
+      <button class="tool-btn tool-short" data-tool="short" title="Short ticket: click entry, drag to stop (K)">▼</button>
+      <div class="tool-sep"></div>
+      <button id="delSelectedDrawBtn" class="tool-btn" title="Delete selected drawing (Del)">⌫</button>
+      <button id="clearDrawsBtn" class="tool-btn" title="Clear all drawings on this symbol">🗑</button>
+    </div>
+
+    <div class="chart-col" id="chartCol">
+      <div class="chart-grid" id="chartGrid">
+      <div class="main-cell" id="mainCell">
+      <div class="main-pane" id="mainPane">
+        <div class="chart-hud">
+          <div class="hud-row">
+            <span id="hudSym" class="hud-sym">BTCUSDT</span>
+            <span id="hudSession" class="badge badge-cyan">—</span>
+            <span id="hudOhlc" class="hud-ohlc"></span>
+          </div>
+          <div class="hud-row">
+            <span id="hudDelta" class="mono small"></span>
+            <span id="hudAr" class="badge badge-amber">AR(3): WARMUP</span>
+          </div>
+          <div class="hud-row"><span id="hudDerivs" class="mono small txt-dim"></span></div>
+        </div>
+        <canvas id="mainCanvas" class="chart-cv"></canvas>
+        <div id="ticketPanel" class="ticket-panel hidden"></div>
+        <div class="m-fab">
+          <button class="fab fab-long" data-mtool="long" title="Long ticket">▲</button>
+          <button class="fab fab-short" data-mtool="short" title="Short ticket">▼</button>
+          <button class="fab" id="mFitBtn" title="Fit price scale">⤢</button>
+        </div>
+      </div>
+      <div class="h-splitter" id="cvdSplitter" title="Drag to resize"></div>
+      <div class="cvd-pane" id="cvdPane">
+        <span class="pane-tag">CVD <span class="txt-muted">(faded = estimated)</span> · <span class="txt-amber">OI</span></span>
+        <canvas id="cvdCanvas" class="chart-cv"></canvas>
+      </div>
+      </div>
+      </div>
+    </div>
+
+    <div class="v-splitter" id="rightSplitter" title="Drag to resize"></div>
+    <div class="right-panel" id="rightPanel">
+      <div class="rp-tabs">
+        <div class="rp-tab active" data-tab="dom">DOM</div>
+        <div class="rp-tab" data-tab="tape">Tape</div>
+        <div class="rp-tab" data-tab="scanner">Scan</div>
+        <div class="rp-tab" data-tab="journal">Journal</div>
+        <div class="rp-tab" data-tab="alerts">Log</div>
+      </div>
+
+      <!-- DOM & RISK -->
+      <div class="rp-body active" id="tab-dom">
+        <div class="card-box">
+          <div class="row-between">
+            <span id="execModeBadge" class="badge badge-green">PAPER</span>
+            <div class="row-gap">
+              <button id="armLiveBtn" class="btn btn-xs hidden" title="Allow hotkeys and one-click live orders for 15 minutes">🔓 Arm live</button>
+              <button id="hotkeyToggleBtn" class="btn btn-xs active" title="B buy · S sell · E break-even · F flatten · Alt+click limit">⌨ Keys</button>
+            </div>
+          </div>
+          <div class="kv-grid">
+            <div class="kv-item"><span class="kv-lbl">Equity</span><span id="accEq" class="kv-val">—</span></div>
+            <div class="kv-item"><span class="kv-lbl">Unreal P&amp;L</span><span id="accUpnl" class="kv-val">—</span></div>
+            <div class="kv-item"><span class="kv-lbl">Realized</span><span id="accRpnl" class="kv-val">—</span></div>
+          </div>
+          <div class="grid4">
+            <div class="field"><label>Risk %</label><input id="riskValInput" type="number" min="0.05" step="0.25" /></div>
+            <div class="field"><label>Stop <select id="slModeSelect" class="inline-sel"><option value="atr">× ATR</option><option value="pct">%</option><option value="ticks">ticks</option><option value="structure">struct</option></select></label><input id="slValueInput" type="number" min="0.01" step="0.25" /></div>
+            <div class="field"><label>RR</label><input id="rrInput" type="number" min="0.5" step="0.5" /></div>
+            <div class="field"><label>Max lev</label><input id="maxLevInput" type="number" min="1" step="1" /></div>
+          </div>
+          <div class="row-gap">
+            <select id="setupTagSelect" class="grow" title="Setup tag for the journal"></select>
+            <label class="chk"><input id="manualQtyChk" type="checkbox" />Manual qty</label>
+          </div>
+          <div id="manualQtyRow" class="row-gap hidden">
+            <span class="mono txt-dim small">Qty:</span><input id="qtyInput" type="number" min="0" step="0.001" class="grow" />
+          </div>
+          <div class="sizer-line mono">
+            <span>Qty <strong id="szQty" class="txt-cyan">—</strong></span>
+            <span>Risk <strong id="szRisk" class="txt-amber">—</strong></span>
+            <span>Stop <strong id="szStop" class="txt-dim">—</strong></span>
+            <span>Lev <strong id="szLev" class="txt-green">—</strong></span>
+          </div>
+          <div id="szWarn" class="mono txt-red tiny hidden"></div>
+          <div id="szStopSrc" class="mono txt-muted tiny"></div>
+
+          <div class="mgmt-box">
+            <div class="row-gap">
+              <label class="chk"><input id="tp1OnChk" type="checkbox" />TP1 at</label><input id="tp1RInput" type="number" min="0.2" step="0.25" class="mini" /><span class="txt-dim tiny">R, close</span><input id="tp1PctInput" type="number" min="5" max="95" step="5" class="mini" /><span class="txt-dim tiny">%</span>
+              <label class="chk push" title="Move stop to entry after TP1"><input id="beAfterChk" type="checkbox" />BE</label>
+            </div>
+            <div class="row-gap">
+              <label class="chk"><input id="trailOnChk" type="checkbox" />Trail</label><input id="trailRInput" type="number" min="0.2" step="0.25" class="mini" /><span class="txt-dim tiny">R behind, after +</span><input id="trailActInput" type="number" min="0" step="0.25" class="mini" /><span class="txt-dim tiny">R</span>
+            </div>
+          </div>
+
+          <div class="guard-bar">
+            <div class="row-gap">
+              <label class="chk guard-lbl"><input type="checkbox" id="guardEnableChk" />🛡 Daily guard</label>
+              <span class="txt-dim push">Max −R</span><input id="guardMaxLossInput" type="number" min="0.5" step="0.5" class="mini" />
+              <span class="txt-dim">Trades</span><input id="guardMaxTrInput" type="number" min="1" step="1" class="mini" />
+            </div>
+            <div id="guardStatusLine" class="row-between tiny txt-dim"></div>
+            <div id="guardLockedBox" class="guard-locked hidden"><span id="guardLockReason">LOCKED</span><button id="guardUnlockBtn" class="btn btn-xs">Override today</button></div>
+          </div>
+
+          <div class="grid2">
+            <button id="buyMktBtn" class="btn btn-buy center">BUY MKT (B)</button>
+            <button id="sellMktBtn" class="btn btn-sell center">SELL MKT (S)</button>
+          </div>
+          <div class="grid2">
+            <button id="beBtn" class="btn btn-xs center">SL → Break-even (E)</button>
+            <button id="flattenBtn" class="btn btn-xs btn-danger center">Flatten (F)</button>
+          </div>
+          <div id="posSummary" class="mono txt-dim pos-summary">No position</div>
+        </div>
+        <div class="dom-wrap">
+          <div class="dom-hdr"><span class="right">BID</span><span class="center">PRICE</span><span>ASK</span></div>
+          <div id="domRows"></div>
+        </div>
+      </div>
+
+      <!-- TAPE & WATCHLIST -->
+      <div class="rp-body" id="tab-tape">
+        <div class="section-hdr">WATCHLIST <span class="txt-dim">★ in symbol picker to add</span></div>
+        <div id="watchlistBox" class="wl-box"></div>
+        <div class="section-hdr row-between"><span>TIME &amp; SALES</span><span class="txt-dim">PRICE / SIZE</span></div>
+        <div id="tapeList" class="scroll-list"></div>
+      </div>
+
+      <!-- SCANNER -->
+      <div class="rp-body" id="tab-scanner">
+        <div class="card-box">
+          <div class="row-gap">
+            <select id="scanPresetSelect" class="grow">
+              <option value="all">★ All setups</option>
+              <option value="smc_reversal">SMC reversal (sweep + structure/FVG)</option>
+              <option value="of_absorption">Absorption / OB reaction</option>
+              <option value="ifvg_momentum">iFVG momentum</option>
+              <option value="vol_squeeze">Volatility squeeze / RVOL</option>
+            </select>
+            <button id="runScanBtn" class="btn btn-xs btn-primary">Scan</button>
+          </div>
+          <div class="row-gap">
+            <select id="scanTfSelect" class="w58"><option>1m</option><option>5m</option><option>15m</option><option>1H</option><option>4H</option></select>
+            <select id="scanUniverseSelect" class="w76" title="Universe">
+              <option value="majors">Majors</option><option value="top30">Top 30</option><option value="top60">Top 60</option>
+            </select>
+            <select id="scanDirSelect" class="w66"><option value="all">Both</option><option value="bull">Bull</option><option value="bear">Bear</option></select>
+            <label class="chk push" title="Chime on new hits"><input type="checkbox" id="scanChimeChk" />🔔</label>
+            <label class="chk" title="Re-scan when a new bar closes"><input type="checkbox" id="scanAutoChk" />Auto</label>
+          </div>
+          <div class="row-gap">
+            <span class="txt-dim tiny">HTF filter</span>
+            <select id="scanHtfSelect" class="w66"><option value="off">Off</option><option value="15m">15m</option><option value="1H">1H</option><option value="4H">4H</option></select>
+            <label class="chk" title="Only show setups that agree with the higher-timeframe trend"><input type="checkbox" id="scanHtfOnlyChk" />aligned only</label>
+            <button id="backtestBtn" class="btn btn-xs push" title="Test how these presets performed historically">📊 Backtest</button>
+          </div>
+          <div class="row-wrap">
+            <button class="btn btn-xs scan-flt active" data-sflt="all">All</button>
+            <button class="btn btn-xs scan-flt" data-sflt="fvg">FVG</button>
+            <button class="btn btn-xs scan-flt" data-sflt="ob">OB/PD</button>
+            <button class="btn btn-xs scan-flt" data-sflt="sweep">Sweep</button>
+            <button class="btn btn-xs scan-flt" data-sflt="bos">BOS</button>
+            <button class="btn btn-xs scan-flt" data-sflt="vol">Vol</button>
+            <span class="txt-dim tiny push" title="Hide results below this score. Grades: C 40+, B 55+, A 70+, A+ 85+">Min</span><input id="scanMinScore" type="number" min="0" max="100" step="5" class="mini" />
+          </div>
+          <div class="scan-prog-wrap"><div id="scanProgBar" class="scan-prog-bar"></div></div>
+          <div id="scanStatusLbl" class="mono txt-dim tiny row-between"></div>
+        </div>
+        <div id="scannerList" class="scroll-list"></div>
+      </div>
+
+      <!-- JOURNAL -->
+      <div class="rp-body" id="tab-journal">
+        <div class="card-box">
+          <div class="kv-grid">
+            <div class="kv-item"><span class="kv-lbl">Trades</span><span id="jCount" class="kv-val">0</span></div>
+            <div class="kv-item"><span class="kv-lbl">Win rate</span><span id="jWinRate" class="kv-val">0%</span></div>
+            <div class="kv-item"><span class="kv-lbl">Avg R</span><span id="jAvgR" class="kv-val">—</span></div>
+          </div>
+        </div>
+        <div class="eq-wrap"><span class="pane-tag">EQUITY CURVE</span><canvas id="journalEqCanvas"></canvas></div>
+        <div id="journalSetupStats" class="setup-stats"></div>
+        <div class="toolbar-row">
+          <select id="jModeSelect" class="w66"><option value="paper">Paper</option><option value="live">Live</option><option value="replay">Replay</option><option value="all">All</option></select>
+          <button class="btn btn-xs j-flt active" data-flt="all">All</button>
+          <button class="btn btn-xs j-flt" data-flt="win">Wins</button>
+          <button class="btn btn-xs j-flt" data-flt="loss">Losses</button>
+          <button id="exportCsvBtn" class="btn btn-xs push">CSV</button>
+          <button id="clearJournalBtn" class="btn btn-xs btn-danger">Clear</button>
+        </div>
+        <div id="journalList" class="scroll-list"></div>
+      </div>
+
+      <!-- MOBILE: MORE -->
+      <div class="rp-body" id="tab-more">
+        <div class="more-grid">
+          <button class="btn more-btn" data-more="tape">📈<span>Tape &amp; watchlist</span></button>
+          <button class="btn more-btn" data-more="alerts">📜<span>Alerts &amp; log</span></button>
+          <button class="btn more-btn" data-more="conn">🔌<span>Feed &amp; execution</span></button>
+          <button class="btn more-btn" data-more="settings">⚙<span>Settings</span></button>
+          <button class="btn more-btn" data-more="ind">〰<span>Indicators</span></button>
+          <button class="btn more-btn" data-more="smc">🧱<span>SMC</span></button>
+          <button class="btn more-btn" data-more="replay">⏪<span>Replay</span></button>
+          <button class="btn more-btn" data-more="style">🕯<span>Chart style</span></button>
+        </div>
+        <div class="section-hdr">DRAWING TOOLS</div>
+        <div class="more-tools">
+          <button class="btn" data-mtool="cursor">↖ Cursor</button>
+          <button class="btn" data-mtool="trendline">╱ Trend</button>
+          <button class="btn" data-mtool="hline">― H-line</button>
+          <button class="btn" data-mtool="fib">Fib</button>
+          <button class="btn" data-mtool="rect">▭ Zone</button>
+          <button class="btn" data-mtool="frvp">VP</button>
+          <button class="btn" data-mtool="measure">📏 Measure</button>
+          <button class="btn" data-mtool="alert">🔔 Alert</button>
+          <button class="btn btn-danger" id="mDelDrawBtn">⌫ Delete selected</button>
+        </div>
+        <div class="note">Touch: drag to pan · pinch to zoom · long-press for orders &amp; alerts · drag the right price scale to stretch it · double-tap it to auto-fit.</div>
+      </div>
+
+      <!-- ALERTS & LOG -->
+      <div class="rp-body" id="tab-alerts">
+        <div class="section-hdr row-between"><span>PRICE ALERTS</span><button id="clearAlertsBtn" class="btn btn-xs">Clear</button></div>
+        <div id="alertsList" class="alerts-box"></div>
+        <div class="section-hdr">SYSTEM &amp; EXECUTION LOG</div>
+        <div id="logList" class="scroll-list mono log-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- dropdowns -->
+<div id="indMenu" class="dd-menu">
+  <div class="dd-hdr">Orderflow &amp; profiles</div>
+  <label class="dd-row"><span>Liquidity heatmap (order book over time)</span><input type="checkbox" data-ind="showHeatmap" class="ind-chk" /></label>
+  <label class="dd-row"><span>Open interest line (CVD pane)</span><input type="checkbox" data-ind="showOI" class="ind-chk" /></label>
+  <label class="dd-row"><span>Session volume profile (VAH/VAL/POC)</span><input type="checkbox" data-ind="showVP" class="ind-chk" /></label>
+  <label class="dd-row"><span>Naked POCs</span><input type="checkbox" data-ind="showNPOC" class="ind-chk" /></label>
+  <label class="dd-row"><span>CVD sub-pane</span><input type="checkbox" data-ind="showCVD" class="ind-chk" /></label>
+  <label class="dd-row"><span>AR(3) forecast path</span><input type="checkbox" data-ind="showAR" class="ind-chk" /></label>
+  <label class="dd-row"><span>Session VWAP</span><input type="checkbox" data-ind="showVWAP" class="ind-chk" /></label>
+  <label class="dd-row"><span>Bollinger Bands (20, 2)</span><input type="checkbox" data-ind="showBB" class="ind-chk" /></label>
+  <div class="dd-hdr">Fair value gaps</div>
+  <label class="dd-row"><span>Fair value gaps</span><input type="checkbox" data-ind="showFVG" class="ind-chk" /></label>
+  <label class="dd-row"><span>Auto threshold</span><input type="checkbox" data-ind="fvgAutoThresh" class="ind-chk" /></label>
+  <label class="dd-row"><span>Inversion FVGs</span><input type="checkbox" data-ind="showIFVG" class="ind-chk" /></label>
+  <div class="dd-row"><span>Extend FVG</span>
+    <select id="fvgExtendSelect" class="w92"><option value="1">1 bar</option><option value="3">3 bars</option><option value="6">6 bars</option><option value="right">Extend right</option></select>
+  </div>
+  <div class="dd-hdr">Sessions &amp; liquidity (UTC sessions)</div>
+  <label class="dd-row"><span>Session boxes (Asia/London/NY)</span><input type="checkbox" data-ind="showSessionBoxes" class="ind-chk" /></label>
+  <label class="dd-row"><span>Session high/low rays</span><input type="checkbox" data-ind="showSessionHL" class="ind-chk" /></label>
+  <label class="dd-row"><span>Liquidity sweeps</span><input type="checkbox" data-ind="showSweeps" class="ind-chk" /></label>
+</div>
+
+<div id="smcMenu" class="dd-menu">
+  <div class="dd-hdr">Market structure</div>
+  <label class="dd-row"><span>Internal structure (dashed)</span><input type="checkbox" data-ind="smcInternals" class="ind-chk" /></label>
+  <label class="dd-row"><span>Swing structure (solid)</span><input type="checkbox" data-ind="smcSwings" class="ind-chk" /></label>
+  <div class="dd-row"><span>Swing length</span><select id="smcSwingLenSelect" class="w74"><option value="12">12</option><option value="20">20</option><option value="50">50</option></select></div>
+  <label class="dd-row"><span>Swing labels (HH/HL/LH/LL)</span><input type="checkbox" data-ind="smcSwingLabels" class="ind-chk" /></label>
+  <label class="dd-row"><span>Strong / weak high &amp; low</span><input type="checkbox" data-ind="smcStrongWeak" class="ind-chk" /></label>
+  <div class="dd-hdr">Order blocks</div>
+  <label class="dd-row"><span>Internal order blocks</span><input type="checkbox" data-ind="smcInternalOB" class="ind-chk" /></label>
+  <label class="dd-row"><span>Swing order blocks</span><input type="checkbox" data-ind="smcSwingOB" class="ind-chk" /></label>
+  <div class="dd-row"><span>OB mitigation</span><select id="smcObMitSelect" class="w86"><option value="highlow">High/Low</option><option value="close">Close</option></select></div>
+  <div class="dd-hdr">Liquidity &amp; zones</div>
+  <label class="dd-row"><span>Equal highs / lows</span><input type="checkbox" data-ind="smcEqHL" class="ind-chk" /></label>
+  <label class="dd-row"><span>Premium / discount zones</span><input type="checkbox" data-ind="smcPDZones" class="ind-chk" /></label>
+  <div class="dd-hdr">Higher-timeframe levels</div>
+  <label class="dd-row"><span>Previous day high / low</span><input type="checkbox" data-ind="smcPDHL" class="ind-chk" /></label>
+  <label class="dd-row"><span>Previous week high / low</span><input type="checkbox" data-ind="smcPWHL" class="ind-chk" /></label>
+</div>
+
+<div id="cacheMenu" class="dd-menu">
+  <div class="dd-hdr">Candle history cache</div>
+  <div class="dd-row static"><span class="txt-dim">Chart</span><span id="cacheKeyLbl" class="mono txt-cyan">—</span></div>
+  <div class="dd-row static"><span class="txt-dim">Bars loaded</span><span id="cacheBarsLbl" class="mono">0</span></div>
+  <div class="dd-row static"><span class="txt-dim">Last saved</span><span id="cacheSavedLbl" class="mono txt-dim">Never</span></div>
+  <label class="dd-row"><span>Auto-save history</span><input type="checkbox" id="autoSaveHistChk" /></label>
+  <div class="row-gap pad-t">
+    <button id="saveCacheNowBtn" class="btn btn-xs btn-primary grow center">Save now</button>
+    <button id="reloadChartBtn" class="btn btn-xs grow center">Reload</button>
+    <button id="clearCacheBtn" class="btn btn-xs btn-danger">Wipe</button>
+  </div>
+</div>
+
+<div id="chartCtxMenu" class="dd-menu ctx-menu"></div>
+
+<!-- asset picker -->
+<div id="assetModal" class="modal-bg">
+  <div class="modal">
+    <div class="modal-hdr"><span>Symbol picker</span><button class="btn btn-xs" data-close="assetModal">✕</button></div>
+    <div class="modal-body">
+      <input id="assetSearchInput" type="text" placeholder="Search (e.g. SOL, ETHUSDT)…" />
+      <div class="row-gap">
+        <button class="btn btn-xs asset-cat active" data-cat="all">ALL</button>
+        <button class="btn btn-xs asset-cat" data-cat="linear">PERP</button>
+        <button class="btn btn-xs asset-cat" data-cat="spot">SPOT</button>
+        <button class="btn btn-xs asset-cat" data-cat="sim">SIM</button>
+        <span id="assetCountLbl" class="txt-dim tiny push"></span>
+      </div>
+      <div id="assetListBox" class="asset-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- connection / execution -->
+<div id="connModal" class="modal-bg">
+  <div class="modal">
+    <div class="modal-hdr"><span>Data feed &amp; execution</span><button class="btn btn-xs" data-close="connModal">✕</button></div>
+    <div class="modal-body">
+      <div class="grid2">
+        <div class="field"><label>Market data</label>
+          <select id="feedEnvSelect">
+            <option value="sim">SIM — local simulator</option>
+            <option value="demo">Bybit — demo account</option>
+            <option value="mainnet">Bybit — mainnet</option>
+          </select>
+        </div>
+        <div class="field"><label>Execution</label>
+          <select id="execModeSelect"><option value="paper">Paper (simulated)</option><option value="live">Live on Bybit</option></select>
+        </div>
+      </div>
+      <div id="desktopOnlyNote" class="note note-amber hidden">Live trading and API keys only work in the desktop app. This browser preview can show market data and paper trade.</div>
+      <div id="browserProxyRow" class="field hidden"><label>Browser-only CORS proxy prefix (optional)</label><input id="browserProxyInput" type="text" placeholder="http://127.0.0.1:8787" /></div>
+      <div id="keysSection">
+        <div class="field"><label>Bybit API key status</label><div id="keyStatusLbl" class="mono small txt-dim">—</div></div>
+        <div class="grid2">
+          <div class="field"><label>API key</label><input id="apiKeyInput" type="text" autocomplete="off" placeholder="Paste API key" /></div>
+          <div class="field"><label>API secret</label><input id="apiSecretInput" type="password" autocomplete="off" placeholder="Stored only in the main process" /></div>
+        </div>
+        <div class="row-gap">
+          <label class="chk"><input id="keyRememberChk" type="checkbox" />Remember (encrypted with OS keychain)</label>
+          <button id="saveKeysBtn" class="btn btn-xs push">Save keys</button>
+          <button id="clearKeysBtn" class="btn btn-xs btn-danger">Forget keys</button>
+        </div>
+        <div class="note">Use a key with <b>Contract trade</b> permission only — never enable withdrawals. The app can only call order, position-stop and read endpoints.</div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>Position mode (must match Bybit)</label>
+          <select id="posModeSelect"><option value="oneway">One-way</option><option value="hedge">Hedge (long &amp; short at once)</option></select>
+        </div>
+        <div class="field"><label>&nbsp;</label><label class="chk"><input id="confirmLiveChk" type="checkbox" />Confirm every live order</label></div>
+      </div>
+      <div id="liveStatusLbl" class="mono small txt-dim">Live account: offline</div>
+      <div class="row-between">
+        <button id="resetPaperBtn" class="btn btn-xs">Reset paper account</button>
+        <button id="applyConnBtn" class="btn btn-primary">Apply</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- confirm -->
+<div id="confirmModal" class="modal-bg">
+  <div class="modal modal-sm">
+    <div class="modal-hdr"><span id="confirmTitle">Confirm</span></div>
+    <div class="modal-body">
+      <div id="confirmBody" class="confirm-body"></div>
+      <div class="row-gap end">
+        <button id="confirmCancelBtn" class="btn">Cancel</button>
+        <button id="confirmOkBtn" class="btn btn-sell">OK</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- backtest -->
+<div id="backtestModal" class="modal-bg">
+  <div class="modal modal-wide">
+    <div class="modal-hdr"><span>Scanner preset backtest</span><button class="btn btn-xs" data-close="backtestModal">✕</button></div>
+    <div class="modal-body">
+      <div class="note">Walks up to 1000 closed bars per symbol in the scanner's universe and timeframe, scores every bar with the same code the live scanner uses, and measures what happened next. Uses the scanner's timeframe, universe and HTF filter; counts signals scoring at least 55 (grade B) or your Min score if higher. Past results don't guarantee future ones.</div>
+      <div class="row-gap"><button id="runBacktestBtn" class="btn btn-primary">Run backtest</button><span id="btStatus" class="mono small txt-dim"></span></div>
+      <div class="scan-prog-wrap"><div id="btProgBar" class="scan-prog-bar"></div></div>
+      <div id="btResults"></div>
+    </div>
+  </div>
+</div>
+
+<!-- settings -->
+<div id="settingsModal" class="modal-bg">
+  <div class="modal modal-wide">
+    <div class="modal-hdr"><span>Settings</span><button class="btn btn-xs" data-close="settingsModal">✕</button></div>
+    <div class="modal-body">
+      <div class="set-tabs">
+        <button class="btn btn-xs set-tab active" data-stab="notify">Notifications</button>
+        <button class="btn btn-xs set-tab" data-stab="hotkeys">Hotkeys</button>
+        <button class="btn btn-xs set-tab" data-stab="record">Data recording</button>
+        <button class="btn btn-xs set-tab" data-stab="app">App &amp; updates</button>
+      </div>
+
+      <div class="set-page" id="stab-notify">
+        <label class="chk"><input id="nDesktopChk" type="checkbox" />Windows desktop notifications</label>
+        <label class="chk"><input id="nScanChk" type="checkbox" />Notify on new scanner hits with score ≥ <input id="nScanMin" type="number" min="55" max="100" step="5" class="mini" /></label>
+        <label class="chk"><input id="nAlertChk" type="checkbox" />Notify on price alerts</label>
+        <div class="row-gap"><span class="small">Notify on fills &amp; closes:</span>
+          <select id="nTradesSelect" class="w92"><option value="off">Off</option><option value="live">Live only</option><option value="all">Paper + live</option></select>
+        </div>
+        <div class="section-sep">Telegram</div>
+        <div id="tgDesktopOnly" class="note note-amber hidden">Telegram alerts need the desktop app.</div>
+        <div id="tgSection">
+          <label class="chk"><input id="nTelegramChk" type="checkbox" />Also send notifications to Telegram</label>
+          <div class="grid2">
+            <div class="field"><label>Bot token (from @BotFather)</label><input id="tgTokenInput" type="password" autocomplete="off" placeholder="123456:ABC-DEF…" /></div>
+            <div class="field"><label>Chat ID</label><input id="tgChatInput" type="text" autocomplete="off" placeholder="e.g. 123456789" /></div>
+          </div>
+          <div class="row-gap">
+            <span id="tgStatusLbl" class="mono small txt-dim">—</span>
+            <button id="tgSaveBtn" class="btn btn-xs push">Save</button>
+            <button id="tgTestBtn" class="btn btn-xs">Send test</button>
+            <button id="tgClearBtn" class="btn btn-xs btn-danger">Remove</button>
+          </div>
+          <div class="note">Create a bot with <b>@BotFather</b>, send your bot any message, then get your chat ID from <b>@userinfobot</b>. The token is stored encrypted and is only used to message that one chat.</div>
+        </div>
+      </div>
+
+      <div class="set-page hidden" id="stab-hotkeys">
+        <div class="note">Click a key box and press the new key (letters, digits, . , / ; [ ]). Esc and Delete are reserved. In live mode, trading hotkeys only work while <b>Arm live</b> is on.</div>
+        <div id="hotkeyList" class="hotkey-list"></div>
+        <button id="hotkeyResetBtn" class="btn btn-xs">Reset to defaults</button>
+      </div>
+
+      <div class="set-page hidden" id="stab-record">
+        <label class="chk"><input id="recFootprintChk" type="checkbox" />Record live trades as real footprints (chart symbol, kept 14 days)</label>
+        <div class="note">While a symbol is open on a Bybit feed, every trade is saved into 1-minute footprints. When you reopen the chart, bars that were fully recorded show <b>real</b> bid/ask volume and delta instead of an estimate from candles. Minutes with a disconnect are never marked as real.</div>
+        <div id="recStatsLbl" class="mono small txt-dim">—</div>
+      </div>
+
+      <div class="set-page hidden" id="stab-app">
+        <div id="appInfoLbl" class="mono small">—</div>
+        <div id="updateStatusLbl" class="mono small txt-dim">—</div>
+        <div class="row-gap">
+          <button id="checkUpdateBtn" class="btn btn-xs">Check for updates</button>
+          <button id="installUpdateBtn" class="btn btn-xs btn-primary hidden">Restart &amp; install update</button>
+          <button id="openLogsBtn" class="btn btn-xs push">Open log folder</button>
+        </div>
+        <div class="note">Auto-update installs new versions from your GitHub Releases. See README → "Auto-updates" to set it up. Logs are written daily and kept for 14 days; send the latest log file when reporting a bug.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<nav class="m-nav" id="mobileNav">
+  <button class="m-nav-btn active" data-mtab="chart"><span>📊</span>Chart</button>
+  <button class="m-nav-btn" data-mtab="dom"><span>💹</span>Trade</button>
+  <button class="m-nav-btn" data-mtab="scanner"><span>🔍</span>Scan<b id="mScanBadge" class="m-badge hidden">0</b></button>
+  <button class="m-nav-btn" data-mtab="journal"><span>📒</span>Journal</button>
+  <button class="m-nav-btn" data-mtab="more"><span>☰</span>More</button>
+</nav>
+
+<div id="toast" class="toast"></div>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>

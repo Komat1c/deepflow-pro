@@ -1,0 +1,15 @@
+{
+  "appId": "pro.deepflow.mobile",
+  "appName": "DeepFlow Pro",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#0b0b0e"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_deepflow",
+      "iconColor": "#22d3ee"
+    }
+  }
+}

@@ -1,0 +1,72 @@
+# Builds the DeepFlow Pro Android APK on GitHub's servers.
+#  - every push to main/master → APK attached to the run (Actions tab → run → Artifacts)
+#  - pushing a tag like v11.2.0 → APK published on the Releases page (easy to download on your phone)
+#  - "Run workflow" button → build on demand
+name: Android APK
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build web app
+        run: npm run build:web
+
+      - name: Sync into Android project
+        run: npx cap sync android
+
+      - name: Version from package.json
+        run: |
+          echo "DF_VERSION_NAME=$(node -p "require('./package.json').version")" >> $GITHUB_ENV
+          echo "DF_VERSION_CODE=$((1000 + ${{ github.run_number }}))" >> $GITHUB_ENV
+
+      - name: Build signed APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          mkdir -p ../apk
+          cp app/build/outputs/apk/release/app-release.apk "../apk/DeepFlow-Pro-${DF_VERSION_NAME}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeepFlow-Pro-${{ env.DF_VERSION_NAME }}-apk
+          path: apk/*.apk
+
+      - name: Publish release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: apk/*.apk
+          generate_release_notes: true
