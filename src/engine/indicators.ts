@@ -91,3 +91,36 @@ export function valueArea(levels: Iterable<Level>, pct = 0.7): ValueArea | null 
   }
   return { poc: rows[poc].price, vah: rows[hi].price, val: rows[lo].price, maxVol: rows[poc].vol, total };
 }
+
+/** Exponential moving average of closes (seeded with the SMA of the first `len` bars). NaN during warm-up. */
+export function emaSeries(bars: OHLCBar[], len: number): number[] {
+  const out = new Array<number>(bars.length).fill(NaN);
+  if (bars.length < len) return out;
+  let s = 0;
+  for (let i = 0; i < len; i++) s += bars[i].close;
+  let e = s / len;
+  out[len - 1] = e;
+  const k = 2 / (len + 1);
+  for (let i = len; i < bars.length; i++) { e = bars[i].close * k + e * (1 - k); out[i] = e; }
+  return out;
+}
+
+/** Wilder RSI. NaN during warm-up. */
+export function rsiSeries(bars: OHLCBar[], len = 14): number[] {
+  const out = new Array<number>(bars.length).fill(NaN);
+  if (bars.length <= len) return out;
+  let gain = 0, loss = 0;
+  for (let i = 1; i <= len; i++) {
+    const d = bars[i].close - bars[i - 1].close;
+    if (d > 0) gain += d; else loss -= d;
+  }
+  gain /= len; loss /= len;
+  out[len] = loss === 0 ? 100 : 100 - 100 / (1 + gain / loss);
+  for (let i = len + 1; i < bars.length; i++) {
+    const d = bars[i].close - bars[i - 1].close;
+    gain = (gain * (len - 1) + Math.max(0, d)) / len;
+    loss = (loss * (len - 1) + Math.max(0, -d)) / len;
+    out[i] = loss === 0 ? 100 : 100 - 100 / (1 + gain / loss);
+  }
+  return out;
+}

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.bybit.com https://api-demo.bybit.com wss://stream.bybit.com wss://stream-demo.bybit.com ws://localhost:5173 http://localhost:5173;" />
+        content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.bybit.com https://api-demo.bybit.com wss://stream.bybit.com wss://stream-demo.bybit.com ws://localhost:5173 http://localhost:5173 http://127.0.0.1:8790 http://localhost:8790;" />
   <title>DeepFlow Pro v11</title>
   <link rel="stylesheet" href="./styles/app.css" />
 </head>
@@ -107,6 +107,7 @@
         <div class="rp-tab" data-tab="tape">Tape</div>
         <div class="rp-tab" data-tab="scanner">Scan</div>
         <div class="rp-tab" data-tab="journal">Journal</div>
+        <div class="rp-tab" data-tab="bot">Bot</div>
         <div class="rp-tab" data-tab="alerts">Log</div>
       </div>
 
@@ -259,6 +260,7 @@
       <!-- MOBILE: MORE -->
       <div class="rp-body" id="tab-more">
         <div class="more-grid">
+          <button class="btn more-btn" data-more="bot">🤖<span>Algo bot</span></button>
           <button class="btn more-btn" data-more="tape">📈<span>Tape &amp; watchlist</span></button>
           <button class="btn more-btn" data-more="alerts">📜<span>Alerts &amp; log</span></button>
           <button class="btn more-btn" data-more="conn">🔌<span>Feed &amp; execution</span></button>
@@ -281,6 +283,49 @@
           <button class="btn btn-danger" id="mDelDrawBtn">⌫ Delete selected</button>
         </div>
         <div class="note">Touch: drag to pan · pinch to zoom · long-press for orders &amp; alerts · drag the right price scale to stretch it · double-tap it to auto-fit.</div>
+      </div>
+
+      <!-- ALGO BOT -->
+      <div class="rp-body" id="tab-bot">
+        <div id="botConnect" class="card-box">
+          <div class="section-title">Connect to your DeepFlow bot</div>
+          <label class="bot-field full"><span>Bot address</span><input type="text" id="botBase" placeholder="http://127.0.0.1:8790" /></label>
+          <label class="bot-field full"><span>Token (Termux: <code>node deepflow-bot.mjs token</code>)</span><input type="password" id="botToken" autocomplete="off" /></label>
+          <button id="botConnectBtn" class="btn btn-buy">Connect</button>
+          <div id="botConnErr" class="txt-red small"></div>
+          <div class="note">The bot runs 24/7 in Termux on your phone (or on a PC) and trades by itself: <b>paper</b> first, then <b>demo</b>, then <b>live</b> — each step only after it has earned it and you confirm. See BOT.md for setup.</div>
+        </div>
+        <div id="botMain" class="hidden bot-main">
+          <div class="card-box">
+            <div class="row-between"><span><span id="botModeBadge" class="badge badge-cyan">PAPER</span> <span id="botPausedBadge" class="badge badge-amber hidden">PAUSED</span></span>
+              <span class="row-gap"><button id="botRefreshBtn" class="btn btn-xs" title="Refresh">⟳</button><button id="botDisconnectBtn" class="btn btn-xs">Disconnect</button></span></div>
+            <div class="kv-grid">
+              <div class="kv-item"><span class="kv-lbl">Equity</span><span id="botEquity" class="kv-val">—</span></div>
+              <div class="kv-item"><span class="kv-lbl">Today</span><span id="botToday" class="kv-val">—</span></div>
+              <div class="kv-item"><span class="kv-lbl">Next check</span><span id="botNext" class="kv-val">—</span></div>
+            </div>
+            <div id="botMeta" class="txt-dim small"></div>
+            <div id="botGate" class="bot-gate"></div>
+            <div class="row-gap wrap">
+              <button id="botPauseBtn" class="btn btn-xs">⏸ Pause</button>
+              <button id="botRunBtn" class="btn btn-xs" title="Check all strategies now on the last closed candle">Check now</button>
+              <button id="botPromoteBtn" class="btn btn-xs">⬆ Promote</button>
+              <button id="botDemoteBtn" class="btn btn-xs">⬇ Demote</button>
+              <button id="botFlattenBtn" class="btn btn-xs btn-danger push">🛑 Kill switch</button>
+            </div>
+          </div>
+          <div class="section-hdr">BOT POSITIONS</div>
+          <div id="botPositions"></div>
+          <div class="section-hdr row-between"><span>STRATEGIES</span>
+            <select id="botAddStrat" class="w92"><option value="">+ Add…</option><option value="scanner">Scanner grade</option><option value="rules">My rules</option><option value="classic">Classic</option></select></div>
+          <div id="botStrategies"></div>
+          <div class="section-hdr row-between"><span>RISK LIMITS</span><button id="botRiskSave" class="btn btn-xs btn-buy">Save</button></div>
+          <div id="botRisk" class="bot-form"></div>
+          <div class="section-hdr">RECENT SIGNALS</div>
+          <div id="botSignals"></div>
+          <div class="section-hdr">BOT LOG</div>
+          <div id="botLogs" class="mono log-list bot-logs"></div>
+        </div>
       </div>
 
       <!-- ALERTS & LOG -->
@@ -418,6 +463,20 @@
 </div>
 
 <!-- confirm -->
+<div id="botStratModal" class="modal-bg">
+  <div class="modal">
+    <div class="modal-hdr"><span id="botStratTitle">Strategy</span><button class="btn btn-xs" data-close="botStratModal">✕</button></div>
+    <div class="modal-body">
+      <div id="botStratBody"></div>
+      <div class="row-gap end">
+        <button id="botStratDelete" class="btn btn-danger">Delete</button>
+        <button class="btn push" data-close="botStratModal">Cancel</button>
+        <button id="botStratSave" class="btn btn-buy">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="confirmModal" class="modal-bg">
   <div class="modal modal-sm">
     <div class="modal-hdr"><span id="confirmTitle">Confirm</span></div>

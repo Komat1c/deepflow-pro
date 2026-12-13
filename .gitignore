@@ -5,3 +5,4 @@ release
 *.log
 apk
 android/app/src/main/assets/public
+bot/dist

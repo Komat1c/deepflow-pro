@@ -5,6 +5,10 @@ Bybit V5 trading in an Electron + TypeScript desktop app.
 
 **Android app:** see [ANDROID.md](ANDROID.md). GitHub builds the APK for you, with no Android tools needed.
 
+## Algo bot (v11.3)
+
+A 24/7 trading bot for **Termux** (or any Node 22+) that runs your strategies — scanner A/A+ setups, presets, your own rules, or classic EMA/Donchian/RSI — with hard risk limits and a **paper → demo → live** ladder you promote by hand. Control it from the app's **Bot** tab or Telegram. Setup: see **[BOT.md](BOT.md)**. Build it yourself with `npm run bot:build` → `bot/dist/deepflow-bot.mjs`.
+
 ## Quick start (Windows)
 
 Requires **Node.js 20+** (https://nodejs.org). In a terminal in this folder:

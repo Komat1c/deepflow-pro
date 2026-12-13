@@ -1,13 +1,13 @@
 {
   "name": "deepflow-pro",
   "productName": "DeepFlow Pro",
-  "version": "11.2.0",
-  "description": "DeepFlow Pro \u2014 orderflow, SMC, multi-market scanner and Bybit V5 trading workstation",
+  "version": "11.3.0",
+  "description": "DeepFlow Pro — orderflow, SMC, multi-market scanner and Bybit V5 trading workstation",
   "main": "dist-electron/main.js",
   "private": true,
   "scripts": {
     "dev": "concurrently -k -n vite,main,app \"vite\" \"tsc -p tsconfig.electron.json -w --preserveWatchOutput\" \"wait-on tcp:5173 file:dist-electron/main.js && electron . --dev\"",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.electron.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.electron.json --noEmit && tsc -p bot/tsconfig.json",
     "test": "vitest run",
     "build": "npm run typecheck && vite build && tsc -p tsconfig.electron.json",
     "start": "npm run build && electron .",
@@ -18,7 +18,9 @@
     "release:win": "npm run build && electron-builder --win --publish always",
     "build:web": "vite build",
     "android:sync": "npm run build:web && cap sync android",
-    "android:apk": "npm run android:sync && cd android && gradlew assembleRelease"
+    "android:apk": "npm run android:sync && cd android && gradlew assembleRelease",
+    "bot:build": "tsc -p bot/tsconfig.json && node bot/build.mjs",
+    "bot": "node bot/dist/deepflow-bot.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",
@@ -35,6 +37,7 @@
     "concurrently": "^9.1.0",
     "electron": "^33.2.0",
     "electron-builder": "^25.1.8",
+    "esbuild": "^0.24.2",
     "typescript": "^5.6.3",
     "vite": "^5.4.11",
     "vitest": "^2.1.8",

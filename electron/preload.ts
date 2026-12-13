@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('deepflow', {
   liveDisconnect: () => ipcRenderer.invoke('live:disconnect'),
   tradeRequest: (method: 'GET' | 'POST', path: string, params: Record<string, unknown>) => ipcRenderer.invoke('trade:request', method, path, params),
   onLiveEvent: on('live:event'),
+  botRequest: (req: unknown) => ipcRenderer.invoke('bot:request', req),
 
   notifyDesktop: (title: string, body: string) => ipcRenderer.invoke('notify:desktop', title, body),
   telegramStatus: () => ipcRenderer.invoke('telegram:status'),

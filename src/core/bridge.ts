@@ -41,6 +41,8 @@ export interface DeepflowBridge {
   installUpdate(): Promise<void>;
   onUpdate(cb: (s: UpdateStatus) => void): () => void;
   onResume(cb: (ts: number) => void): () => void;
+  /** talk to the DeepFlow bot's local control API (avoids CSP/CORS limits) */
+  botRequest?(req: import('../bot/api').BotRequest): Promise<import('../bot/api').BotResponse>;
 }
 
 export interface UpdateStatus { state: 'disabled' | 'idle' | 'checking' | 'none' | 'downloading' | 'ready' | 'error'; detail?: string; version?: string; percent?: number; }

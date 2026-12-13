@@ -4,6 +4,7 @@ import { bindChart } from './chart/interaction';
 import { renderCVD, renderMain } from './chart/render';
 import { bindUi, chartMenu, createUi } from './ui/bind';
 import { bindMobile } from './ui/mobile';
+import { bindBotPanel } from './ui/botPanel';
 
 const app = new App();
 const ui = createUi(app);
@@ -29,6 +30,7 @@ const menu = chartMenu(app);
 bindChart(app, main, menu.open, menu.close);
 bindUi(app);
 bindMobile(app);
+bindBotPanel(app);
 ui.renderAll();
 app.init(ui).then(() => ui.renderAll());
 

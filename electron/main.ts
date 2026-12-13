@@ -6,6 +6,7 @@ import { Credentials, Env, PrivateStream, publicGet, signedRequest } from './byb
 import { Logger } from './logger';
 import { Telegram } from './telegram';
 import { Updater } from './updater';
+import { fetchBot, type BotRequest } from './botApi';
 
 const isDev = process.argv.includes('--dev');
 const DEV_URL = 'http://localhost:5173';
@@ -171,6 +172,9 @@ function registerIpc(): void {
     if (method === 'POST') log(r.ok ? 'trade' : 'error', `${p} ${JSON.stringify(params)} → ${r.ok ? 'OK' : r.error}`);
     return r;
   });
+
+  // ---- algo bot control API (validated: http(s) host:port + the bot's own routes only)
+  ipcMain.handle('bot:request', (_e, req: BotRequest) => fetchBot(req));
 
   // ---- notifications & Telegram
   ipcMain.handle('notify:desktop', (_e, title: string, body: string) => {

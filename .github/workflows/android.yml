@@ -1,4 +1,8 @@
 # Builds the DeepFlow Pro Android APK on GitHub's servers.
+#  - every push to main/master → APK attached to the run (Actions tab → run → Artifacts)
+#  - pushing a tag like v11.2.0 → APK published on the Releases page (easy to download on your phone)
+#  - "Run workflow" button → build on demand
+#  - also builds the Termux algo bot (deepflow-bot.mjs) and attaches it next to the APK
 name: Android APK
 
 on:
@@ -39,6 +43,13 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      - name: Build Termux bot
+        run: |
+          npx tsc -p bot/tsconfig.json
+          node bot/build.mjs
+          mkdir -p apk
+          cp bot/dist/deepflow-bot.mjs apk/deepflow-bot.mjs
+
       - name: Build web app
         run: npm run build:web
 
@@ -61,11 +72,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: DeepFlow-Pro-${{ env.DF_VERSION_NAME }}-apk
-          path: apk/*.apk
+          path: |
+            apk/*.apk
+            apk/deepflow-bot.mjs
 
       - name: Publish release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: apk/*.apk
+          files: |
+            apk/*.apk
+            apk/deepflow-bot.mjs
           generate_release_notes: true

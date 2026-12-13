@@ -11,39 +11,17 @@ import { App as CapApp } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import type { BridgeResult, DeepflowBridge, KeyStatus, LiveEvent, UpdateStatus } from '../core/bridge';
 import { vaultDelete, vaultGet, vaultHas, vaultSet } from './vault';
+import { checkBotRequest } from '../bot/api';
+import { BYBIT_PRIVATE_WS, BYBIT_REST, checkSignedRequest, SIGNED_WHITELIST, toQuery } from '../core/bybitPolicy';
 
 type Env = 'demo' | 'mainnet';
 interface Creds { apiKey: string; apiSecret: string; env: Env; }
 
-const REST: Record<Env, string> = { demo: 'https://api-demo.bybit.com', mainnet: 'https://api.bybit.com' };
-const PRIV_WS: Record<Env, string> = { demo: 'wss://stream-demo.bybit.com/v5/private', mainnet: 'wss://stream.bybit.com/v5/private' };
+const REST = BYBIT_REST;
+const PRIV_WS = BYBIT_PRIVATE_WS;
 const RECV = '5000';
 
-export const SIGNED_WHITELIST: Record<string, 'GET' | 'POST'> = {
-  '/v5/order/create': 'POST',
-  '/v5/order/amend': 'POST',
-  '/v5/order/cancel': 'POST',
-  '/v5/order/cancel-all': 'POST',
-  '/v5/position/trading-stop': 'POST',
-  '/v5/position/list': 'GET',
-  '/v5/order/realtime': 'GET',
-  '/v5/position/closed-pnl': 'GET',
-  '/v5/account/wallet-balance': 'GET'
-};
-
-/** Same request policy as the desktop main process. Returns an error message or null. */
-export function checkSignedRequest(method: string, path: string, params: Record<string, unknown>): string | null {
-  const allowed = SIGNED_WHITELIST[path];
-  if (!allowed || allowed !== method) return `Endpoint not allowed: ${method} ${path}`;
-  if (params.category !== undefined && params.category !== 'linear') return 'Live trading is limited to USDT perpetuals (category=linear)';
-  return null;
-}
-
-export function toQuery(params: Record<string, unknown> | undefined): string {
-  const qs = new URLSearchParams();
-  for (const [k, v] of Object.entries(params ?? {})) if (v !== undefined && v !== null) qs.append(k, String(v));
-  return qs.toString();
-}
+export { checkSignedRequest, SIGNED_WHITELIST, toQuery };
 
 export async function hmacHex(secret: string, msg: string): Promise<string> {
   const enc = new TextEncoder();
@@ -224,6 +202,17 @@ export function createCapBridge(http: HttpFn = nativeHttp): DeepflowBridge {
       tg = { token, chatId };
       await vaultSet('telegram', tg);
       return { ok: true };
+    },
+    async botRequest(req) {
+      const chk = checkBotRequest(req);
+      if ('error' in chk) return { ok: false, status: 0, error: chk.error };
+      try {
+        const res = await http({ url: chk.url, method: req.method, headers: { authorization: `Bearer ${req.token}`, 'Content-Type': 'application/json' }, data: req.method === 'GET' ? undefined : JSON.stringify(req.body ?? {}) });
+        const data: any = typeof res.data === 'string' ? (() => { try { return JSON.parse(res.data as string); } catch { return {}; } })() : res.data;
+        return res.status >= 200 && res.status < 300 ? { ok: true, status: res.status, data } : { ok: false, status: res.status, error: data?.error ?? `HTTP ${res.status}` };
+      } catch (e) {
+        return { ok: false, status: 0, error: `Can't reach the bot (${(e as Error).message}). Is it running in Termux?` };
+      }
     },
     async telegramClear() { tg = null; vaultDelete('telegram'); return { configured: false, chatId: '', tokenHint: '' }; },
     async telegramSend(text) {

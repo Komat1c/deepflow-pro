@@ -50,6 +50,7 @@ export function bindMobile(app: App) {
   $$('.more-btn').forEach((b) => b.addEventListener('click', (e) => {
     e.stopPropagation();
     switch (b.dataset.more) {
+      case 'bot': switchTab(app, 'bot'); break;
       case 'tape': switchTab(app, 'tape'); break;
       case 'alerts': switchTab(app, 'alerts'); break;
       case 'conn': $('connBtn').click(); break;
